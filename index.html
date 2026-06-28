@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulación Palacio Ferreyra - Grupo 27</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        html { scroll-behavior: smooth; }
+        .input { width: 100%; margin-top: .25rem; border: 1px solid #cbd5e1; border-radius: .55rem; padding: .55rem .65rem; font-size: .82rem; background: white; }
+        .input:focus { outline: 2px solid #60a5fa; border-color: transparent; }
+        .label { display: block; font-size: .67rem; line-height: .85rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
+        .panel { background: white; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 7px 25px rgba(15, 23, 42, .06); }
+        .table-cell { padding: .55rem .65rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem; }
+        .table-head { padding: .6rem .65rem; white-space: nowrap; font-size: .66rem; text-transform: uppercase; letter-spacing: .03em; color: #475569; border-bottom: 1px solid #cbd5e1; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+    <header class="bg-slate-950 text-white">
+        <div class="max-w-[1800px] mx-auto px-5 py-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+                <p class="text-xs uppercase tracking-[.24em] text-sky-300 font-bold">Trabajo Práctico 5 · Simulación</p>
+                <h1 class="text-3xl font-black mt-1">Palacio Ferreyra</h1>
+                <p class="text-slate-300 text-sm mt-1">Eventos discretos · Vector de estado · Runge-Kutta 4</p>
+            </div>
+            <div class="text-xs text-slate-300 md:text-right">
+                <p>Horario diario: 09:00 a 22:00</p>
+                <p class="font-mono mt-1 text-sky-300">API: http://127.0.0.1:8000</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-[1800px] mx-auto p-5">
+        <div class="grid grid-cols-1 xl:grid-cols-[390px_minmax(0,1fr)] gap-5 items-start">
+            <aside class="space-y-4 xl:sticky xl:top-4">
+                <div class="panel p-5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-black text-slate-900">Parámetros</h2>
+                        <span class="text-[10px] font-bold uppercase bg-sky-100 text-sky-700 px-2 py-1 rounded-full">Todos editables</span>
+                    </div>
+
+                    <details open class="mt-4">
+                        <summary class="cursor-pointer font-bold text-sm text-sky-900 border-b pb-2">Control de simulación</summary>
+                        <div class="grid grid-cols-2 gap-3 mt-3">
+                            <label class="label">Iteraciones máximas<input id="iteraciones" class="input" type="number" value="50000" min="1" max="100000"></label>
+                            <label class="label">Cantidad de días<input id="cantidad_dias" class="input" type="number" value="1" min="1"></label>
+                            <label class="label">Mostrar desde j<input id="mostrar_desde" class="input" type="number" value="0" min="0"></label>
+                            <label class="label">Mostrar i filas<input id="cantidad_a_mostrar" class="input" type="number" value="100" min="1" max="5000"></label>
+                            <label class="label col-span-2">Tiempo máximo X (segundos desde las 09:00 del día 1)<input id="tiempo_x" class="input" type="number" value="46800" min="0"></label>
+                            <label class="label col-span-2">Semilla opcional<input id="semilla" class="input" type="number" value="27" placeholder="Vacío = aleatoria"></label>
+                        </div>
+                    </details>
+
+                    <details class="mt-4">
+                        <summary class="cursor-pointer font-bold text-sm text-sky-900 border-b pb-2">Puertas de ingreso</summary>
+                        <div class="mt-3 overflow-x-auto">
+                            <table class="w-full text-xs">
+                                <thead><tr class="text-slate-500"><th class="p-1 text-left">Puerta</th><th class="p-1">Media</th><th class="p-1">Desv.</th><th class="p-1">Habilitación</th></tr></thead>
+                                <tbody>
+                                    <tr><td class="p-1 font-bold">A</td><td><input id="media_a" class="input" type="number" value="90"></td><td><input id="desv_a" class="input" type="number" value="30"></td><td class="text-center text-slate-400">0</td></tr>
+                                    <tr><td class="p-1 font-bold">B</td><td><input id="media_b" class="input" type="number" value="120"></td><td><input id="desv_b" class="input" type="number" value="40"></td><td><input id="habilitacion_b" class="input" type="number" value="7200"></td></tr>
+                                    <tr><td class="p-1 font-bold">C</td><td><input id="media_c" class="input" type="number" value="60"></td><td><input id="desv_c" class="input" type="number" value="20"></td><td><input id="habilitacion_c" class="input" type="number" value="18000"></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+
+                    <details class="mt-4">
+                        <summary class="cursor-pointer font-bold text-sm text-sky-900 border-b pb-2">Ventanillas de informes</summary>
+                        <div class="grid grid-cols-2 gap-3 mt-3">
+                            <label class="label col-span-2">Probabilidad de pedir folleto (%)<input id="prob_folleto" class="input" type="number" value="60" min="0" max="100"></label>
+                            <label class="label">Atención mínima<input id="atencion_min" class="input" type="number" value="5"></label>
+                            <label class="label">Atención máxima<input id="atencion_max" class="input" type="number" value="15"></label>
+                            <label class="label">Ventanillas<input id="cantidad_ventanillas" class="input" type="number" value="2" min="1"></label>
+                            <label class="label">Empleados por ventanilla<input id="empleados_ventanilla" class="input" type="number" value="2" min="1"></label>
+                        </div>
+                    </details>
+
+                    <details class="mt-4">
+                        <summary class="cursor-pointer font-bold text-sm text-sky-900 border-b pb-2">Salas de arte</summary>
+                        <label class="label mt-3">Probabilidad de ir a fotografía (%)<input id="prob_fotografia" class="input" type="number" value="40" min="0" max="100"></label>
+                        <p class="text-xs font-bold text-slate-700 mt-4">Pintura</p>
+                        <div id="franjas-pintura" class="overflow-x-auto"></div>
+                        <p class="text-xs font-bold text-slate-700 mt-4">Fotografía</p>
+                        <div id="franjas-fotografia" class="overflow-x-auto"></div>
+                    </details>
+
+                    <details class="mt-4">
+                        <summary class="cursor-pointer font-bold text-sm text-sky-900 border-b pb-2">Stand Birra Dura y RK4</summary>
+                        <div class="grid grid-cols-2 gap-3 mt-3">
+                            <label class="label col-span-2">Probabilidad de degustar (%)<input id="prob_degustar" class="input" type="number" value="50" min="0" max="100"></label>
+                            <label class="label">Servidores<input id="servidores_cerveza" class="input" type="number" value="2" min="1"></label>
+                            <label class="label">Media edad<input id="media_edad" class="input" type="number" value="30"></label>
+                            <label class="label">Servir mínimo<input id="servir_min" class="input" type="number" value="50"></label>
+                            <label class="label">Servir máximo<input id="servir_max" class="input" type="number" value="90"></label>
+                            <label class="label">Edad mínima<input id="edad_minima" class="input" type="number" value="18"></label>
+                            <label class="label">Paso h RK4<input id="h_rk4" class="input" type="number" value="0.05" step="0.01"></label>
+                        </div>
+                    </details>
+
+                    <button id="btn-simular" onclick="ejecutarSimulacion()" class="w-full mt-5 bg-sky-600 hover:bg-sky-700 disabled:bg-slate-400 text-white font-black py-3 rounded-xl transition shadow-lg shadow-sky-200">
+                        Ejecutar simulación
+                    </button>
+                    <p id="estado-simulacion" class="text-xs text-center mt-3 text-slate-500">Backend listo para consultar.</p>
+                </div>
+
+                <div class="panel p-5">
+                    <h2 class="font-black">Auditor de Runge-Kutta</h2>
+                    <div class="grid grid-cols-[1fr_auto] gap-2 mt-3">
+                        <input id="edad_rk" class="input mt-0" type="number" value="30" min="0">
+                        <button onclick="auditarRK()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 rounded-lg">Calcular</button>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="space-y-5 min-w-0">
+                <div id="tarjetas-metricas" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="panel p-4"><p class="label">Visitantes</p><p id="card-total" class="text-2xl font-black mt-1">—</p></div>
+                    <div class="panel p-4"><p class="label">Espera V1</p><p id="card-v1" class="text-2xl font-black mt-1">—</p></div>
+                    <div class="panel p-4"><p class="label">Permanencia</p><p id="card-permanencia" class="text-2xl font-black mt-1">—</p></div>
+                    <div class="panel p-4"><p class="label">Máx. cola cerveza</p><p id="card-cerveza" class="text-2xl font-black mt-1">—</p></div>
+                </div>
+
+                <div class="panel p-5">
+                    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-2">
+                        <div>
+                            <h2 class="text-xl font-black">Vector de estado parcial</h2>
+                            <p class="text-xs text-slate-500 mt-1">Hacé clic en una fila para ver todos sus objetos temporales activos.</p>
+                        </div>
+                        <span id="cantidad-filas" class="text-xs font-bold text-sky-700"></span>
+                    </div>
+                    <div class="overflow-auto max-h-[580px] border rounded-xl mt-4">
+                        <table class="w-full border-collapse">
+                            <thead class="bg-slate-100 sticky top-0 z-10"><tr id="vector-head"></tr></thead>
+                            <tbody id="vector-body">
+                                <tr><td class="p-10 text-center text-slate-400">Ejecutá una simulación para construir el vector.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="seccion-objetos" class="panel p-5 hidden border-2 border-sky-300">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                        <div>
+                            <h2 class="text-xl font-black">Objetos temporales activos</h2>
+                            <p class="text-xs text-slate-500">Estado completo de todos los visitantes presentes.</p>
+                        </div>
+                        <span id="fila-seleccionada" class="text-xs font-bold bg-sky-100 text-sky-800 px-3 py-1 rounded-full"></span>
+                    </div>
+                    <div class="overflow-auto max-h-[430px] border rounded-xl mt-4">
+                        <table class="w-full border-collapse">
+                            <thead class="bg-slate-100 sticky top-0"><tr id="objetos-head"></tr></thead>
+                            <tbody id="objetos-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="seccion-ultima" class="panel p-5 hidden">
+                    <h2 class="text-xl font-black">Última fila correspondiente al instante X</h2>
+                    <p class="text-xs text-slate-500 mt-1">Se presenta sin la clave interna <code>_visitantes</code>.</p>
+                    <div class="overflow-auto border rounded-xl mt-4">
+                        <table class="w-full border-collapse">
+                            <thead class="bg-slate-100"><tr id="ultima-head"></tr></thead>
+                            <tbody id="ultima-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 2xl:grid-cols-2 gap-5">
+                    <div id="seccion-resumen" class="panel p-5 hidden">
+                        <h2 class="text-xl font-black">Resumen de métricas finales</h2>
+                        <div class="overflow-auto border rounded-xl mt-4">
+                            <table class="w-full text-sm"><tbody id="metricas-body"></tbody></table>
+                        </div>
+                    </div>
+
+                    <div id="seccion-controles" class="panel p-5 hidden">
+                        <h2 class="text-xl font-black">Métricas cada 15 minutos</h2>
+                        <div class="overflow-auto max-h-[420px] border rounded-xl mt-4">
+                            <table class="w-full">
+                                <thead class="bg-slate-100 sticky top-0"><tr><th class="table-head">Reloj</th><th class="table-head">Día</th><th class="table-head">Hora</th><th class="table-head">Pintura</th><th class="table-head">Fotografía</th></tr></thead>
+                                <tbody id="controles-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="seccion-rk" class="panel p-5 hidden">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                        <h2 class="text-xl font-black">Tabla completa RK4</h2>
+                        <span id="rk-resultado" class="text-sm font-bold text-emerald-700"></span>
+                    </div>
+                    <div class="overflow-auto max-h-[500px] border rounded-xl mt-4">
+                        <table class="w-full">
+                            <thead class="bg-slate-100 sticky top-0"><tr><th class="table-head">Iteración</th><th class="table-head">t</th><th class="table-head">C</th><th class="table-head">k1</th><th class="table-head">k2</th><th class="table-head">k3</th><th class="table-head">k4</th><th class="table-head">C siguiente</th><th class="table-head">Derivada</th></tr></thead>
+                            <tbody id="rk-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <details id="seccion-parametros" class="panel p-5 hidden">
+                    <summary class="cursor-pointer font-black">Parámetros efectivos usados</summary>
+                    <pre id="parametros-usados" class="mt-4 bg-slate-950 text-slate-200 rounded-xl p-4 text-xs overflow-auto max-h-96"></pre>
+                </details>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+
+        const franjasDefault = {
+            pintura: [
+                [0, 10800, 300, 60],
+                [10800, 18000, 220, 60],
+                [18000, 32400, 310, 60],
+                [32400, 46800, 350, 60]
+            ],
+            fotografia: [
+                [0, 10800, 190, 60],
+                [10800, 18000, 200, 60],
+                [18000, 32400, 250, 60],
+                [32400, 46800, 180, 60]
+            ]
+        };
+
+        function crearTablaFranjas(tipo) {
+            const contenedor = document.getElementById(`franjas-${tipo}`);
+            contenedor.innerHTML = `
+                <table class="w-full text-[11px] mt-1">
+                    <thead><tr class="text-slate-500"><th class="p-1">Inicio</th><th class="p-1">Fin</th><th class="p-1">Media</th><th class="p-1">Desv.</th></tr></thead>
+                    <tbody>
+                        ${franjasDefault[tipo].map((valores, indice) => `
+                            <tr>${valores.map((valor, columna) => `<td><input id="${tipo}_${indice}_${columna}" class="input" type="number" value="${valor}"></td>`).join("")}</tr>
+                        `).join("")}
+                    </tbody>
+                </table>`;
+        }
+
+        crearTablaFranjas("pintura");
+        crearTablaFranjas("fotografia");
+
+        const numero = id => Number(document.getElementById(id).value);
+        const entero = id => parseInt(document.getElementById(id).value, 10);
+        const escapar = valor => String(valor ?? "—")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;");
+        const mostrar = valor => typeof valor === "object" && valor !== null ? JSON.stringify(valor) : escapar(valor);
+        const formatoSegundos = valor => `${Number(valor || 0).toFixed(2)} s`;
+
+        function leerFranjas(tipo) {
+            return franjasDefault[tipo].map((_, indice) => ({
+                inicio: numero(`${tipo}_${indice}_0`),
+                fin: numero(`${tipo}_${indice}_1`),
+                media: numero(`${tipo}_${indice}_2`),
+                desviacion: numero(`${tipo}_${indice}_3`)
+            }));
+        }
+
+        function construirPayload() {
+            const semillaTexto = document.getElementById("semilla").value.trim();
+            return {
+                iteraciones_totales: entero("iteraciones"),
+                mostrar_desde: entero("mostrar_desde"),
+                cantidad_a_mostrar: entero("cantidad_a_mostrar"),
+                tiempo_max_segundos: numero("tiempo_x"),
+                cantidad_dias: entero("cantidad_dias"),
+                semilla: semillaTexto === "" ? null : parseInt(semillaTexto, 10),
+                media_puerta_a: numero("media_a"),
+                desviacion_puerta_a: numero("desv_a"),
+                media_puerta_b: numero("media_b"),
+                desviacion_puerta_b: numero("desv_b"),
+                media_puerta_c: numero("media_c"),
+                desviacion_puerta_c: numero("desv_c"),
+                habilitacion_puerta_b: numero("habilitacion_b"),
+                habilitacion_puerta_c: numero("habilitacion_c"),
+                probabilidad_pedir_folleto: numero("prob_folleto") / 100,
+                tiempo_atencion_min: numero("atencion_min"),
+                tiempo_atencion_max: numero("atencion_max"),
+                cantidad_ventanillas: entero("cantidad_ventanillas"),
+                empleados_por_ventanilla: entero("empleados_ventanilla"),
+                probabilidad_fotografia: numero("prob_fotografia") / 100,
+                franjas_pintura: leerFranjas("pintura"),
+                franjas_fotografia: leerFranjas("fotografia"),
+                probabilidad_degustar: numero("prob_degustar") / 100,
+                cantidad_servidores_cerveza: entero("servidores_cerveza"),
+                tiempo_servir_cerveza_min: numero("servir_min"),
+                tiempo_servir_cerveza_max: numero("servir_max"),
+                media_edad: numero("media_edad"),
+                edad_minima_degustacion: entero("edad_minima"),
+                h_rk4: numero("h_rk4")
+            };
+        }
+
+        function renderTablaGenerica(filas, headId, bodyId, interactiva = false) {
+            const head = document.getElementById(headId);
+            const body = document.getElementById(bodyId);
+            if (!filas || filas.length === 0) {
+                head.innerHTML = "";
+                body.innerHTML = `<tr><td class="p-8 text-center text-amber-600">No hay filas en el rango solicitado.</td></tr>`;
+                return;
+            }
+            const columnas = Object.keys(filas[0]).filter(columna => columna !== "_visitantes");
+            head.innerHTML = columnas.map(columna => `<th class="table-head">${escapar(columna)}</th>`).join("");
+            body.innerHTML = filas.map((fila, indice) => `
+                <tr ${interactiva ? `onclick="mostrarObjetosFila(${indice})"` : ""} class="${interactiva ? "cursor-pointer hover:bg-sky-50" : ""}">
+                    ${columnas.map(columna => `<td class="table-cell">${mostrar(fila[columna])}</td>`).join("")}
+                </tr>`).join("");
+        }
+
+        function renderMetricas(metricas) {
+            const etiquetas = {
+                tiempo_promedio_cola_ventanilla_1_segundos: "Tiempo promedio en cola ventanilla 1 (s)",
+                tiempo_promedio_cola_ventanilla_2_segundos: "Tiempo promedio en cola ventanilla 2 (s)",
+                tiempo_promedio_permanencia_exposicion_segundos: "Tiempo promedio de permanencia (s)",
+                total_visitantes_ingresaron: "Total de visitantes que ingresaron",
+                porcentaje_visitantes_pidieron_folleto: "Visitantes que pidieron folleto (%)",
+                porcentaje_visitantes_fotografia: "Visitantes que fueron a fotografía (%)",
+                tiempo_promedio_espera_cerveza_segundos: "Espera promedio en cola de cerveza (s)",
+                maxima_cola_cerveza: "Máxima cola de cerveza"
+            };
+            document.getElementById("card-total").textContent = metricas.total_visitantes_ingresaron;
+            document.getElementById("card-v1").textContent = formatoSegundos(metricas.tiempo_promedio_cola_ventanilla_1_segundos);
+            document.getElementById("card-permanencia").textContent = formatoSegundos(metricas.tiempo_promedio_permanencia_exposicion_segundos);
+            document.getElementById("card-cerveza").textContent = metricas.maxima_cola_cerveza;
+            document.getElementById("metricas-body").innerHTML = Object.entries(metricas).map(([clave, valor]) => `
+                <tr class="border-b"><td class="p-3 text-slate-600">${escapar(etiquetas[clave] || clave)}</td><td class="p-3 text-right font-mono font-bold">${escapar(valor)}</td></tr>
+            `).join("");
+            document.getElementById("seccion-resumen").classList.remove("hidden");
+        }
+
+        function renderControles(filas) {
+            document.getElementById("controles-body").innerHTML = filas.map(fila => `
+                <tr>
+                    <td class="table-cell">${escapar(fila.reloj_segundos)}</td>
+                    <td class="table-cell">${escapar(fila.dia)}</td>
+                    <td class="table-cell">${escapar(fila.hora)}</td>
+                    <td class="table-cell text-center">${escapar(fila.personas_en_sala_pintura)}</td>
+                    <td class="table-cell text-center">${escapar(fila.personas_en_sala_fotografia)}</td>
+                </tr>`).join("");
+            document.getElementById("seccion-controles").classList.remove("hidden");
+        }
+
+        async function ejecutarSimulacion() {
+            const boton = document.getElementById("btn-simular");
+            const estado = document.getElementById("estado-simulacion");
+            boton.disabled = true;
+            boton.textContent = "Simulando…";
+            estado.textContent = "Procesando eventos discretos en el backend.";
+            estado.className = "text-xs text-center mt-3 text-sky-600 animate-pulse";
+
+            try {
+                const respuesta = await fetch(`${API_URL}/simular`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(construirPayload())
+                });
+                const data = await respuesta.json();
+                if (!respuesta.ok) throw new Error(data.detail || "La API rechazó los parámetros.");
+
+                window.filasVector = data.vector_estado_parcial || [];
+                renderTablaGenerica(window.filasVector, "vector-head", "vector-body", true);
+                document.getElementById("cantidad-filas").textContent = `${window.filasVector.length} filas mostradas`;
+
+                if (data.ultima_fila && Object.keys(data.ultima_fila).length) {
+                    renderTablaGenerica([data.ultima_fila], "ultima-head", "ultima-body");
+                    document.getElementById("seccion-ultima").classList.remove("hidden");
+                }
+
+                renderMetricas(data.metricas);
+                renderControles(data.metricas_15min || []);
+                document.getElementById("parametros-usados").textContent = JSON.stringify(data.parametros_usados, null, 2);
+                document.getElementById("seccion-parametros").classList.remove("hidden");
+                estado.textContent = `Simulación finalizada. Último evento: ${data.ultima_fila.Evento}, reloj ${data.ultima_fila["Reloj seg"]} s.`;
+                estado.className = "text-xs text-center mt-3 text-emerald-700";
+            } catch (error) {
+                estado.textContent = `Error: ${error.message}`;
+                estado.className = "text-xs text-center mt-3 text-red-600 font-bold";
+                document.getElementById("vector-body").innerHTML = `<tr><td class="p-8 text-center text-red-600">No se pudo completar la simulación. Verificá que FastAPI esté ejecutándose.</td></tr>`;
+            } finally {
+                boton.disabled = false;
+                boton.textContent = "Ejecutar simulación";
+            }
+        }
+
+        function mostrarObjetosFila(indice) {
+            const fila = window.filasVector[indice];
+            const visitantes = fila?._visitantes || [];
+            const columnas = [
+                ["id", "ID"], ["estado", "Estado"], ["puerta", "Puerta"], ["edad", "Edad"],
+                ["ventanilla_asignada", "Ventanilla"], ["tiempo_arribo", "Llegada"],
+                ["hora_ingreso_muestra", "Ingreso muestra"],
+                ["hora_inicio_espera_ventanilla", "Inicio espera ventanilla"],
+                ["tiempo_espera_ventanilla", "Espera ventanilla (s)"],
+                ["abandono_sala_pintura", "Fin pintura"],
+                ["hora_inicio_espera_cerveza", "Inicio espera cerveza"],
+                ["tiempo_espera_cerveza", "Espera cerveza (s)"],
+                ["fin_servir_cerveza", "Fin servir cerveza"], ["fin_tomar_cerveza", "Fin tomar cerveza"],
+                ["abandono_sala_fotografia", "Fin fotografía"]
+            ];
+            document.getElementById("objetos-head").innerHTML = columnas.map(([, etiqueta]) => `<th class="table-head">${etiqueta}</th>`).join("");
+            document.getElementById("objetos-body").innerHTML = visitantes.length
+                ? visitantes.map(visitante => `<tr>${columnas.map(([clave]) => `<td class="table-cell">${mostrar(visitante[clave])}</td>`).join("")}</tr>`).join("")
+                : `<tr><td colspan="${columnas.length}" class="p-8 text-center text-slate-400">No hay visitantes activos en esta fila.</td></tr>`;
+            document.getElementById("fila-seleccionada").textContent = `Iteración ${fila["Iteración"]} · ${fila.Evento} · ${fila["Reloj seg"]} s`;
+            const seccion = document.getElementById("seccion-objetos");
+            seccion.classList.remove("hidden");
+            seccion.scrollIntoView({behavior: "smooth", block: "start"});
+        }
+
+        async function auditarRK() {
+            const edad = entero("edad_rk");
+            const h = numero("h_rk4");
+            try {
+                const respuesta = await fetch(`${API_URL}/rk-tabla?edad=${edad}&h=${h}`);
+                const data = await respuesta.json();
+                if (!respuesta.ok) throw new Error(data.detail || "No se pudo calcular RK4.");
+                document.getElementById("rk-resultado").textContent = `Tiempo: ${data.tiempo_segundos} segundos · h = ${data.h}`;
+                document.getElementById("rk-body").innerHTML = data.tabla.map(fila => `
+                    <tr>
+                        <td class="table-cell">${fila.iteracion}</td><td class="table-cell">${fila.t}</td>
+                        <td class="table-cell">${fila.C}</td><td class="table-cell">${fila.k1}</td>
+                        <td class="table-cell">${fila.k2}</td><td class="table-cell">${fila.k3}</td>
+                        <td class="table-cell">${fila.k4}</td><td class="table-cell">${fila.C_siguiente}</td>
+                        <td class="table-cell ${fila.derivada > 0 ? "text-emerald-700 font-bold" : "text-slate-500"}">${fila.derivada}</td>
+                    </tr>`).join("");
+                const seccion = document.getElementById("seccion-rk");
+                seccion.classList.remove("hidden");
+                seccion.scrollIntoView({behavior: "smooth"});
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+    </script>
+</body>
+</html>
